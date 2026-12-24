@@ -1,0 +1,5 @@
+node_modules/
+.env
+.freebuff/
+portfolio_master_freebuff.json
+nexus_monitor_state.json

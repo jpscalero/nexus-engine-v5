@@ -1,0 +1,16 @@
+{
+  "name": "nexus-engine-v5",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NEXUS ENGINE v5.0 — Portfolio Intelligence Dashboard (app estática + backend proxy opcional)",
+  "scripts": {
+    "start": "node backend/server.js",
+    "server": "node backend/server.js",
+    "test": "node tests/smoke.test.mjs",
+    "check": "node --check backend/server.js && node --check service-worker.js && node tests/smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

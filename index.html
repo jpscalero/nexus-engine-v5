@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b16">
+  <meta name="description" content="NEXUS ENGINE v5.0 — Portfolio Intelligence Dashboard: monitorización de cartera auditada, alertas ancladas a referencia, análisis de riesgo y plan DCA. Base EUR.">
+  <title>NEXUS ENGINE v5.0 — Portfolio Intelligence Dashboard</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="assets/vendor/chart.umd.min.js" defer></script>
+  <script type="module" src="assets/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido principal</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">N</div>
+      <div>
+        <h1>NEXUS ENGINE <span>v5.0</span></h1>
+        <p class="brand-sub">Portfolio Intelligence Dashboard · base EUR · datos auditados 24/12/2026 12:33 CET</p>
+      </div>
+    </div>
+    <div class="status-group" aria-live="polite">
+      <span id="statusBadge" class="badge status-ref" title="Estado de los datos">REF</span>
+      <span id="lastUpdate" class="muted small">Última actualización: —</span>
+      <span id="refreshCountdown" class="muted small">Auto-refresh en 60 s</span>
+    </div>
+    <nav class="actions" aria-label="Acciones principales">
+      <button id="btnRefresh" class="btn primary" type="button" aria-label="Refrescar datos">↻ Refrescar</button>
+      <button id="btnInstall" class="btn" type="button" hidden aria-label="Instalar aplicación">Instalar app</button>
+      <button id="btnPrint" class="btn" type="button" aria-label="Imprimir o guardar informe en PDF">Imprimir / PDF</button>
+      <button id="btnExportCsv" class="btn" type="button" aria-label="Exportar snapshots a CSV">Exportar CSV</button>
+      <button id="btnExportJson" class="btn" type="button" aria-label="Exportar estado a JSON">Exportar JSON</button>
+    </nav>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="errorBanner" class="banner" role="alert" hidden></div>
+
+  <div id="globalBar" class="alertbar" role="status" aria-live="polite" style="--bar-color:#34d399">
+    <span class="alertbar-dot" aria-hidden="true"></span>
+    <div>
+      <strong id="globalBarTitle">SIN ALERTAS · VERDE</strong>
+      <div id="globalBarDetail" class="small muted">Cargando estado…</div>
+    </div>
+  </div>
+
+  <main id="main">
+    <section aria-labelledby="kpisTitle">
+      <div class="section-head">
+        <h2 id="kpisTitle">Indicadores clave</h2>
+        <p class="small muted">Moneda base EUR · formato es-ES · 2 decimales · la liquidez de compra es el efectivo de corretaje (3,94 €), nunca el Fondo Pala Pádel.</p>
+      </div>
+      <div id="kpiGrid" class="kpi-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="positionsSection" aria-labelledby="positionsTitle">
+      <div class="section-head">
+        <h2 id="positionsTitle">Posiciones y umbrales de alerta</h2>
+        <p class="small muted">Umbrales −10 % / −15 % / −20 % anclados al precio de referencia auditado (no al coste). BTC: ancla 44.064 €; valor App distinto del neto real (break-even 18,49 €).</p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de posiciones con desplazamiento horizontal">
+        <table class="positions-table">
+          <caption class="sr-only">Posiciones de la cartera con precios de referencia y actuales, variaciones, PnL, umbrales y acción sugerida</caption>
+          <thead>
+            <tr>
+              <th scope="col">Activo</th>
+              <th scope="col">Ref USD</th>
+              <th scope="col">Actual USD</th>
+              <th scope="col">Var vs ref</th>
+              <th scope="col">Valor €</th>
+              <th scope="col">Ref €</th>
+              <th scope="col">Var €</th>
+              <th scope="col">PnL vs coste</th>
+              <th scope="col">PnL €</th>
+              <th scope="col">Umbrales −10 / −15 / −20</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acción sugerida</th>
+            </tr>
+          </thead>
+          <tbody id="positionsBody">
+            <tr><td colspan="12" class="muted">Cargando posiciones…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="positionsMeta" class="note small muted"></p>
+    </section>
+
+    <section class="card" id="alertsSection" aria-labelledby="alertsTitle">
+      <div class="section-head">
+        <h2 id="alertsTitle">Motor de alertas</h2>
+        <p class="small muted">Niveles: −10 % aviso · −15 % preventiva · −20 % crítica · REEVALUAR TESIS · agregados y FX. Dedupe: 1 alerta por activo y nivel cada 4 h, salvo caída extra &gt; 5 %. Con efectivo &lt; 50 € (acciones) o &lt; 100 € (cripto) nunca se muestra COMPRAR.</p>
+      </div>
+      <div class="chip-row">
+        <span id="alertCount" class="badge b-info">0 vigentes</span>
+        <span id="notifyState" class="small muted"></span>
+        <button id="btnNotify" class="btn small-btn" type="button">Activar notificaciones</button>
+        <button id="btnTestNotify" class="btn small-btn" type="button">Probar notificación</button>
+        <button id="btnTestTelegram" class="btn small-btn" type="button">Probar Telegram</button>
+        <span id="telegramState" class="small muted"></span>
+      </div>
+      <div id="alertsLive" class="alerts-live" aria-live="polite"></div>
+      <div class="spread">
+        <h3>Registro de alertas (localStorage)</h3>
+        <button id="btnClearLog" class="btn small-btn" type="button">Vaciar registro</button>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Registro histórico de alertas">
+        <table>
+          <caption class="sr-only">Registro histórico de alertas emitidas</caption>
+          <thead>
+            <tr><th scope="col">Fecha y hora</th><th scope="col">Nivel</th><th scope="col">Activo</th><th scope="col">Caída vs ref</th><th scope="col">Recomendación</th><th scope="col">Acción</th><th scope="col">Tipo / nota</th></tr>
+          </thead>
+          <tbody id="alertLogBody"><tr><td colspan="7" class="muted">Sin alertas registradas.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="chartsSection" aria-labelledby="chartsTitle">
+      <div class="section-head">
+        <h2 id="chartsTitle">Gráficos</h2>
+        <p class="small muted">Chart.js 4.4.7 local · todos los gráficos son reales (sin ASCII) · tooltips, leyendas y unidades € / %.</p>
+      </div>
+      <div class="charts-grid">
+        <article class="card chart-card">
+          <h3>Valor € por posición</h3>
+          <div class="chart-box"><canvas id="chartValues" aria-label="Gráfico de barras con el valor en euros por posición" role="img"></canvas></div>
+        </article>
+        <article class="card chart-card">
+          <h3>PnL % por posición</h3>
+          <div class="chart-box"><canvas id="chartPnl" aria-label="Gráfico de barras con el PnL porcentual por posición" role="img"></canvas></div>
+          <p class="note small muted">Verde = ganancia, rojo = pérdida. BTC* = PnL neto real (valor App − 1,49 € de comisión vs 17,00 € desembolsados).</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Distribución por sector</h3>
+          <div class="chart-box"><canvas id="chartSectors" aria-label="Gráfico de anillo con la distribución por sector" role="img"></canvas></div>
+          <p class="note small muted">Incluye acciones, efectivo y cripto (valor App estimado). No incluye Fondo Pala ni pendientes.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Histórico de cartera · hitos auditados</h3>
+          <div class="chart-box"><canvas id="chartMilestones" aria-label="Gráfico de línea con los hitos históricos del corretaje" role="img"></canvas></div>
+          <p class="note small muted">11 hitos: mínimo 210,10 € · máximo 275,01 € · actual 254,36 € (base auditada).</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Evolución guardada · snapshots</h3>
+          <div class="chart-box"><canvas id="chartSnapshots" aria-label="Gráfico de línea con la evolución del corretaje en los snapshots guardados" role="img"></canvas></div>
+          <p id="snapNote" class="note small muted">Sin snapshots todavía.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>EUR/USD · evolución</h3>
+          <div class="chart-box"><canvas id="chartFx" aria-label="Gráfico de línea con la evolución de EUR/USD" role="img"></canvas></div>
+          <p id="fxChartNote" class="note small muted">Histórico no cargado.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>BTC en euros · evolución</h3>
+          <div class="chart-box"><canvas id="chartBtc" aria-label="Gráfico de línea con la evolución del precio de Bitcoin en euros" role="img"></canvas></div>
+          <p id="btcNote" class="note small muted">Histórico no cargado.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Recuperación necesaria para break-even</h3>
+          <div class="chart-box"><canvas id="chartRecovery" aria-label="Gráfico de barras con la recuperación porcentual necesaria para break-even por activo" role="img"></canvas></div>
+          <p class="note small muted">BE = 1/(1+r) − 1. Una caída del 50 % exige +100 %; el orden de magnitud importa.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Convicción vs riesgo</h3>
+          <div class="chart-box"><canvas id="chartRadar" aria-label="Gráfico radar de convicción fundamental frente a riesgo por activo" role="img"></canvas></div>
+          <p id="radarNote" class="note small muted">Riesgo = volatilidad anual estimada/calculada.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Fondo Pala Pádel · proyección</h3>
+          <div class="chart-box"><canvas id="chartPala" aria-label="Gráfico de línea con la proyección semanal del Fondo Pala Pádel" role="img"></canvas></div>
+          <p id="palaNote" class="note small muted">Fondo intocable.</p>
+        </article>
+        <article class="card chart-card">
+          <h3>Monte Carlo 1 año · distribución</h3>
+          <div class="chart-box"><canvas id="chartMonteCarlo" aria-label="Histograma de la simulación Monte Carlo del corretaje a un año" role="img"></canvas></div>
+          <p id="mcNote" class="note small muted">Simulación no calculada.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card" id="recoverySection" aria-labelledby="recoveryTitle">
+      <div class="section-head">
+        <h2 id="recoveryTitle">Recuperación y objetivos reales</h2>
+        <p class="small muted">Fórmulas: BE = 1/(1+r) − 1 · rentabilidad requerida para un objetivo real T = (1+T)/(1+r) − 1, con r = PnL actual sobre coste. Precios objetivo en USD y valor objetivo en €.</p>
+      </div>
+      <div id="recoveryPortfolio" class="mini-grid"></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de recuperación y objetivos por activo">
+        <table>
+          <caption class="sr-only">Recuperación necesaria y objetivos de rentabilidad real por activo</caption>
+          <thead>
+            <tr><th scope="col">Activo</th><th scope="col">PnL actual</th><th scope="col">BE %</th><th scope="col">Precio BE USD</th><th scope="col">+20 % real</th><th scope="col">+50 % real</th><th scope="col">+100 % real</th></tr>
+          </thead>
+          <tbody id="recoveryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="auditSection" aria-labelledby="auditTitle">
+      <div class="section-head">
+        <h2 id="auditTitle">Control de calidad y auditoría</h2>
+        <p id="auditSummary" class="small muted"></p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de comprobaciones de auditoría">
+        <table>
+          <caption class="sr-only">Comprobaciones de coherencia de datos y fórmulas</caption>
+          <thead><tr><th scope="col">Comprobación</th><th scope="col">Esperado</th><th scope="col">Obtenido</th><th scope="col">Estado</th><th scope="col">Nota</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="scenariosSection" aria-labelledby="scenariosTitle">
+      <div class="section-head">
+        <h2 id="scenariosTitle">Matriz de escenarios y estrés agregado</h2>
+        <p class="small muted">Caídas de −10 / −20 / −30 / −50 % desde el valor actual o desde el coste estimado. Impacto en € y % sobre la cartera invertible.</p>
+      </div>
+      <div class="chip-row">
+        <button id="btnBasisCurrent" class="btn small-btn active" type="button">Desde actual</button>
+        <button id="btnBasisCost" class="btn small-btn" type="button">Desde coste</button>
+      </div>
+      <p id="scenariosNote" class="note small muted"></p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Matriz de escenarios por activo">
+        <table>
+          <caption class="sr-only">Matriz de escenarios de caída por activo</caption>
+          <thead id="scenariosHead"></thead>
+          <tbody id="scenariosBody"></tbody>
+        </table>
+      </div>
+      <h3>Estrés agregado</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de estrés agregado">
+        <table>
+          <caption class="sr-only">Estrés agregado por grupo de activos y divisa</caption>
+          <thead><tr><th scope="col">Grupo</th><th scope="col">Escenario</th><th scope="col">Base €</th><th scope="col">Impacto €</th><th scope="col">% corretaje</th><th scope="col">% cartera invertible</th></tr></thead>
+          <tbody id="stressBody"></tbody>
+        </table>
+      </div>
+      <p id="stressNote" class="note small muted"></p>
+    </section>
+
+    <section class="card" id="riskSection" aria-labelledby="riskTitle">
+      <div class="section-head">
+        <h2 id="riskTitle">Riesgo de mercado</h2>
+        <p class="small muted">Volatilidad anualizada, RSI(14), beta vs SPY, drawdown, VaR 95 % 1 día, correlaciones 8×8 y Monte Carlo (10.000 caminos, 1 año, drift 0). Sin serie diaria real, las métricas se marcan ESTIMADO o NO CALCULABLE.</p>
+      </div>
+      <div class="chip-row">
+        <button id="btnLoadHistory" class="btn small-btn" type="button">Cargar histórico</button>
+        <span id="historyNote" class="small muted">Histórico de acciones no cargado.</span>
+      </div>
+      <div id="riskSummary" class="mini-grid"></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de métricas de riesgo por activo">
+        <table>
+          <caption class="sr-only">Métricas de riesgo por activo</caption>
+          <thead><tr><th scope="col">Activo</th><th scope="col">Vol anual %</th><th scope="col">RSI(14)</th><th scope="col">Beta vs SPY</th><th scope="col">Drawdown actual / máx</th><th scope="col">Fuente / nota</th></tr></thead>
+          <tbody id="riskTableBody"></tbody>
+        </table>
+      </div>
+      <h3>Matriz de correlaciones 8×8</h3>
+      <p id="corrNote" class="note small muted"></p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Matriz de correlaciones entre acciones">
+        <table id="corrTable" class="corr-table"></table>
+      </div>
+      <p class="note small muted">Métodos: VaR paramétrico 95 % (1 día) = valor × 1,645 × σ diaria. VaR histórico 95 % = percentil 5 de retornos diarios de la cartera (requiere series alineadas). Monte Carlo = movimiento browniano geométrico, drift 0 (sin pronóstico), σ anual de la cartera, 252 pasos, semilla fija 42 para reproducibilidad.</p>
+    </section>
+
+    <section class="card" id="scorecardSection" aria-labelledby="scorecardTitle">
+      <div class="section-head">
+        <h2 id="scorecardTitle">Scorecard por activo y scorecard de cartera</h2>
+        <p class="small muted">Score 0-100 por activo con pesos explícitos. Los componentes sin datos se muestran como N/D y el score se recalcula sobre los disponibles (PARCIAL).</p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla scorecard por activo">
+        <table>
+          <caption class="sr-only">Scorecard por activo</caption>
+          <thead><tr><th scope="col">Activo</th><th scope="col">Convicción</th><th scope="col">Riesgo (inv. vol)</th><th scope="col">Momentum</th><th scope="col">Valoración</th><th scope="col">Concentración</th><th scope="col">Liquidez</th><th scope="col">Score</th></tr></thead>
+          <tbody id="scorecardBody"></tbody>
+        </table>
+      </div>
+      <p id="scorecardNote" class="note small muted"></p>
+      <h3>Scorecard de cartera</h3>
+      <div id="portfolioScore"></div>
+    </section>
+
+    <section class="card" id="dcaSection" aria-labelledby="dcaTitle">
+      <div class="section-head">
+        <h2 id="dcaTitle">Plan DCA, comisiones y Fondo Pala Pádel</h2>
+        <p class="small muted">Regla: prohibido recomendar compra de acciones con efectivo &lt; 50,00 € o de cripto con efectivo &lt; 100,00 €. El Fondo Pala Pádel (12,44 €) es intocable y no cuenta como liquidez.</p>
+      </div>
+      <div id="dcaBody"></div>
+      <h3>Calculadora de comisiones Revolut</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de comisiones por tamaño de ticket">
+        <table>
+          <caption class="sr-only">Comisiones ida y vuelta según el ticket</caption>
+          <thead><tr><th scope="col">Ticket</th><th scope="col">Acciones RT €</th><th scope="col">% acciones</th><th scope="col">Cripto RT €</th><th scope="col">% cripto</th></tr></thead>
+          <tbody id="feeTableBody"></tbody>
+        </table>
+      </div>
+      <div class="calc-row">
+        <label for="feeAmount">Ticket personalizado (€)</label>
+        <input id="feeAmount" type="number" min="1" step="1" value="50" inputmode="decimal">
+        <label for="feeType">Tipo</label>
+        <select id="feeType">
+          <option value="stock">Acciones (2,20 € RT)</option>
+          <option value="crypto">Cripto (2,98 € RT)</option>
+        </select>
+        <span id="feeCustomResult" class="small" aria-live="polite"></span>
+      </div>
+      <h3>Fondo Pala Pádel · calculadora y proyección</h3>
+      <div id="palaBody"></div>
+      <details>
+        <summary>Ver calendario semanal de aportes (9 €/semana)</summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Calendario semanal del Fondo Pala Pádel">
+          <table>
+            <caption class="sr-only">Proyección semanal del Fondo Pala Pádel</caption>
+            <thead><tr><th scope="col">Semana</th><th scope="col">Fecha</th><th scope="col">Aporte</th><th scope="col">Saldo</th><th scope="col">Tipo</th></tr></thead>
+            <tbody id="palaScheduleBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" id="calendarSection" aria-labelledby="calendarTitle">
+      <div class="section-head">
+        <h2 id="calendarTitle">Calendario de resultados y eventos críticos</h2>
+        <p class="small muted">Ventana T-2 (≤ 3 días hasta resultados) y T+1: se suprimen las alertas de ruido intradía &lt; 5 % y se prioriza el resumen post-earnings. En T-2 no se recomienda compra.</p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Calendario de resultados">
+        <table>
+          <caption class="sr-only">Próximos resultados y estado de la ventana T-2</caption>
+          <thead><tr><th scope="col">Activo</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Días restantes</th><th scope="col">Ventana</th><th scope="col">Nota</th></tr></thead>
+          <tbody id="calendarBody"></tbody>
+        </table>
+      </div>
+      <h3>Eventos críticos</h3>
+      <div id="eventsBody"></div>
+    </section>
+
+    <section class="card" id="thesisSection" aria-labelledby="thesisTitle">
+      <div class="section-head">
+        <h2 id="thesisTitle">Registro de tesis · disparadores de ruptura</h2>
+        <p id="thesisNote" class="small muted"></p>
+      </div>
+      <div class="chip-row"><button id="btnResetThesis" class="btn small-btn" type="button">Desmarcar todos</button></div>
+      <div id="thesisBody" class="thesis-grid"></div>
+    </section>
+
+    <section class="card" id="fxSection" aria-labelledby="fxTitle">
+      <div class="section-head">
+        <h2 id="fxTitle">Efecto FX detallado</h2>
+        <p id="fxNote" class="small muted"></p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Descomposición del efecto divisa">
+        <table>
+          <caption class="sr-only">Descomposición del PnL en efecto precio y efecto divisa</caption>
+          <thead><tr><th scope="col">Activo</th><th scope="col">Δ total € vs ref</th><th scope="col">Δ precio € (a FX ref)</th><th scope="col">Δ FX €</th><th scope="col">% explicado por FX</th></tr></thead>
+          <tbody id="fxBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="settingsSection" aria-labelledby="settingsTitle">
+      <div class="section-head">
+        <h2 id="settingsTitle">Ajustes, modo DEMO y datos de auditoría</h2>
+        <p class="small muted">Las claves se guardan solo en tu navegador (localStorage) y nunca se incluyen en el JSON exportado. Sin clave Finnhub, las acciones usan la referencia auditada (estado REF); EUR/USD y BTC se obtienen de APIs públicas con CORS.</p>
+      </div>
+      <div class="settings-grid">
+        <form id="settingsForm" class="form-card" autocomplete="off">
+          <h3>APIs y notificaciones</h3>
+          <label for="setFinnhub">Finnhub API key (gratuita) — cotizaciones de acciones</label>
+          <input id="setFinnhub" type="password" placeholder="Ej.: d1abc..." autocomplete="off" spellcheck="false">
+          <label for="setTwelve">Twelve Data API key (opcional) — histórico diario si no usas backend</label>
+          <input id="setTwelve" type="password" placeholder="Opcional" autocomplete="off" spellcheck="false">
+          <label for="setProxy">URL del backend proxy (opcional, ej. http://localhost:8787)</label>
+          <input id="setProxy" type="url" placeholder="https://mi-proxy.ejemplo.com" autocomplete="off" spellcheck="false">
+          <label for="setTelegramToken">Telegram bot token (opcional)</label>
+          <input id="setTelegramToken" type="password" placeholder="123456:ABC..." autocomplete="off" spellcheck="false">
+          <label for="setTelegramChatId">Telegram chat id (opcional)</label>
+          <input id="setTelegramChatId" type="text" placeholder="Ej.: 123456789" autocomplete="off" spellcheck="false">
+          <label class="check-row"><input id="setTelegramEnabled" type="checkbox"><span>Enviar alertas a Telegram (severidad ≥ 1, fuera de DEMO)</span></label>
+          <label class="check-row"><input id="setAutoRefresh" type="checkbox" checked><span>Auto-refresh cada 60 s</span></label>
+          <div class="chip-row">
+            <button type="submit" class="btn primary">Guardar ajustes</button>
+            <button id="btnClearCache" type="button" class="btn">Borrar caché local</button>
+          </div>
+          <p id="settingsSaved" class="small muted" aria-live="polite"></p>
+        </form>
+
+        <div class="form-card">
+          <h3>Modo DEMO (probar alertas sin mercado)</h3>
+          <label class="check-row"><input id="demoMode" type="checkbox"><span>Activar modo DEMO (paseo aleatorio ±1,5 %; FX ±0,5 %)</span></label>
+          <div class="calc-row">
+            <label for="demoAsset">Activo o grupo</label>
+            <select id="demoAsset"></select>
+          </div>
+          <div class="calc-row">
+            <label for="demoDrop">Caída / variación (%)</label>
+            <input id="demoDrop" type="number" value="-25" step="0.5" min="-95" max="50" inputmode="decimal">
+            <button id="btnDemoCrash" type="button" class="btn primary">Simular caída</button>
+            <button id="btnDemoReset" type="button" class="btn">Restablecer a referencia</button>
+          </div>
+          <p class="small muted">La caída se aplica desde la referencia auditada (ej.: MU −25 % → 575,42 $) y dispara el motor de alertas, el registro, el gráfico y las notificaciones. Prueba: MU −22 %, BTC −21 %, FX +6 % o Grupo Semis −11 %.</p>
+          <p class="small muted">Liquidez actual: efectivo 3,94 € &lt; 50 € (acciones) y &lt; 100 € (cripto) → la acción mostrada será MANTENER / NO COMPRAR POR LIQUIDEZ. Fondo Pala Pádel (12,44 €) intocable.</p>
+        </div>
+
+        <div class="form-card">
+          <h3>JSON de estado actual (auditoría)</h3>
+          <textarea id="stateJson" rows="14" readonly spellcheck="false" aria-label="JSON de estado actual para auditoría"></textarea>
+          <div class="chip-row">
+            <button id="btnCopyJson" type="button" class="btn">Copiar JSON</button>
+            <span class="small muted">Sin claves API. Se regenera en cada refresco.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sourcesSection" aria-labelledby="sourcesTitle">
+      <div class="section-head">
+        <h2 id="sourcesTitle">Fuentes de datos y limitaciones</h2>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de fuentes de datos">
+        <table>
+          <caption class="sr-only">Fuentes de datos, tipo y CORS</caption>
+          <thead><tr><th scope="col">Recurso</th><th scope="col">Fuente</th><th scope="col">Tipo</th><th scope="col">CORS</th></tr></thead>
+          <tbody id="sourcesBody"></tbody>
+        </table>
+      </div>
+      <p class="note small muted">Caché de respuestas en localStorage con TTL 60 s para evitar límites de tasa. Si una API falla, se usa el precio de referencia auditado y se marca REF. Las métricas sin serie diaria real se muestran como ESTIMADO o NO CALCULABLE; no se inventan precios, betas, correlaciones ni noticias. Esta app es una herramienta de análisis y no constituye asesoramiento financiero.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>NEXUS ENGINE v5.0 · datos maestros auditados 24/12/2026 12:33 CET · EUR/USD BCE 1,0678 · <span id="swStatus">PWA: comprobando…</span></p>
+    <p class="small muted">Reglas de oro: nunca vender por pánico · nunca comprar con efectivo &lt; 50 € (acciones) o &lt; 100 € (cripto) · Fondo Pala Pádel intocable · GTA VI excluido · el valor App de BTC no es el beneficio neto (break-even 18,49 €).</p>
+  </footer>
+</body>
+</html>
